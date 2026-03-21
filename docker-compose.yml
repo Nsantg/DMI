@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: dmi-security-db
+    environment:
+      POSTGRES_USER: dmi_user
+      POSTGRES_PASSWORD: dmi_password
+      POSTGRES_DB: dmi_security
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - dmi-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dmi_user -d dmi_security"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: dmi-security-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@dmi.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    networks:
+      - dmi-network
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+
+  next:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dmi-security-next
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy   # Espera que Postgres esté listo de verdad
+    networks:
+      - dmi-network
+    # Sin volúmenes que sobreescriban el build
+
+volumes:
+  postgres_data:
+  pgadmin_data:
+
+networks:
+  dmi-network:
+    driver: bridge
